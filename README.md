@@ -24,11 +24,11 @@ npm i && npm run build
 npm run preview
 ```
 
-Open the URL Vite prints. Use WASD or the arrow keys to pick up an amber core and deliver it to the mint dock. Clear both training sectors before time runs out. `npm run dev` starts the editor-friendly development server.
+Open the URL Vite prints. Use WASD, the arrow keys, or hold the on-screen arrows on a touch device to pick up an amber core and deliver it to the mint dock. Clear both training sectors before time runs out. `npm run dev` starts the editor-friendly development server.
 
 ## Change and ship your game
 
-- `src/main.js` defines levels and objectives. `src/relay.js` contains the scene, keyboard controls, frame loop, and start/end screens. `src/style.css` styles the interface.
+- `src/main.js` defines levels and objectives. `src/relay.js` contains the scene, controls, frame loop, and start/end screens. `src/style.css` styles the interface.
 - Follow [the agent skill](skills/jam-game/SKILL.md) to design, polish, measure, playtest, and package a build. `npm run build` outputs `dist/` with relative asset paths and requires zero environment variables.
 - `npm run build:demo` outputs Night Relay to `dist-demo/`. The public demo serves that directory via GitHub Pages from the `gh-pages` branch.
 

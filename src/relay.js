@@ -78,12 +78,43 @@ function makeSweeper([x, z, radius, speed]) {
 
 export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
   const root = document.querySelector('#game');
-  root.innerHTML = '<main class="shell"><header class="top"><div class="wordmark">jam<span>kit</span></div><span class="mono">DESKTOP / KEYBOARD</span></header><section class="stage" aria-label="Relay game"><div class="hud" hidden><span class="mono" data-area></span><span class="mono" data-cores></span><span class="mono" data-time></span></div><div class="signal mono" role="status" hidden></div><div class="overlay"><div class="panel"><p class="eyebrow mono"></p><h1></h1><p class="summary"></p><button type="button">Launch run</button></div></div></section><footer class="footer"><span class="keys"><kbd>WASD</kbd> or <kbd>Arrows</kbd> to steer</span><span>Original game · Built with jamkit</span></footer></main>';
+  root.innerHTML = `
+    <main class="shell">
+      <header class="top">
+        <div class="wordmark">jam<span>kit</span></div>
+        <span class="mono keyboard-hint">DESKTOP / KEYBOARD</span>
+        <span class="mono touch-hint">TOUCH CONTROLS</span>
+      </header>
+      <section class="stage" aria-label="Relay game">
+        <div class="hud" hidden>
+          <span class="mono" data-area></span><span class="mono" data-cores></span><span class="mono" data-time></span>
+        </div>
+        <div class="signal mono" role="status" hidden></div>
+        <div class="touch-controls" role="group" aria-label="Direction controls" hidden>
+          <button type="button" data-direction="ArrowUp" aria-label="Steer up">↑</button>
+          <button type="button" data-direction="ArrowLeft" aria-label="Steer left">←</button>
+          <button type="button" data-direction="ArrowDown" aria-label="Steer down">↓</button>
+          <button type="button" data-direction="ArrowRight" aria-label="Steer right">→</button>
+        </div>
+        <div class="overlay">
+          <div class="panel">
+            <p class="eyebrow mono"></p><h1></h1><p class="summary"></p>
+            <button type="button">Launch run</button>
+          </div>
+        </div>
+      </section>
+      <footer class="footer">
+        <span class="keys keyboard-hint"><kbd>WASD</kbd> or <kbd>Arrows</kbd> to steer</span>
+        <span class="touch-hint">Hold an arrow to steer</span>
+        <span>Original game · Built with jamkit</span>
+      </footer>
+    </main>`;
   const stage = root.querySelector('.stage');
   const overlay = root.querySelector('.overlay');
   const heading = root.querySelector('h1');
   const description = root.querySelector('.summary');
-  const button = root.querySelector('button');
+  const button = overlay.querySelector('button');
+  const touchControls = root.querySelector('.touch-controls');
   const hud = root.querySelector('.hud');
   const signal = root.querySelector('.signal');
   const area = root.querySelector('[data-area]');
@@ -98,7 +129,7 @@ export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
     renderer = new WebGLRenderer({ antialias: true, alpha: false });
   } catch {
     button.hidden = true;
-    description.textContent = 'WebGL 2 is unavailable. Enable graphics acceleration in your desktop browser, then reload.';
+    description.textContent = 'WebGL 2 is unavailable. Enable graphics acceleration in your browser, then reload.';
     return;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -146,14 +177,32 @@ export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
   }
 
   const keys = new Set();
+  const pointers = new Map();
+
+  function clearInput() {
+    keys.clear();
+    pointers.clear();
+  }
+
   addEventListener('keydown', (event) => {
     if (mode !== 'play' || !controls.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
   });
   addEventListener('keyup', (event) => keys.delete(event.code));
-  addEventListener('blur', () => keys.clear());
-  document.addEventListener('visibilitychange', () => keys.clear());
+  addEventListener('blur', clearInput);
+  document.addEventListener('visibilitychange', clearInput);
+
+  touchControls.addEventListener('pointerdown', (event) => {
+    const direction = event.target.dataset.direction;
+    if (mode !== 'play' || event.button !== 0 || !direction) return;
+    event.preventDefault();
+    touchControls.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, direction);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    touchControls.addEventListener(type, (event) => pointers.delete(event.pointerId));
+  }
 
   let mode = 'intro';
   let level = 0;
@@ -216,9 +265,10 @@ export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
 
   function showScreen(state, name, detail, action) {
     mode = state;
-    keys.clear();
+    clearInput();
     hud.hidden = true;
     signal.hidden = true;
+    touchControls.hidden = true;
     heading.textContent = name;
     description.textContent = detail;
     button.textContent = action;
@@ -237,6 +287,7 @@ export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
     overlay.hidden = true;
     hud.hidden = false;
     signal.hidden = false;
+    touchControls.hidden = false;
     resize();
   });
 
@@ -244,7 +295,8 @@ export function mountRelay({ title, eyebrow, summary, stages, demo = false }) {
     elapsed += dt;
     remaining = Math.max(0, remaining - dt);
     hurt = Math.max(0, hurt - dt);
-    const held = (...names) => Number(names.some((name) => keys.has(name)));
+    const touchDirections = new Set(pointers.values());
+    const held = (key, arrow) => Number(keys.has(key) || keys.has(arrow) || touchDirections.has(arrow));
     input.set(
       held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), 0,
       held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
